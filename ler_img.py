@@ -11,6 +11,7 @@ import glob
 from matplotlib import pyplot as plt
 from stl import mesh
 from scipy.spatial import ConvexHull, Delaunay
+import trimesh
 
     # termination criteria
 criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.001)
@@ -28,17 +29,17 @@ def calib (criteria): #Encontrando a distorção radial da camera para calibrar 
     imgpoints = [] # 2d no plano da imagem.
     
     cont= 0
-    path = "c:/Users/gguic/Desktop/TCC/fotos/"
+    path = "C:/Users/gguic/OneDrive/Documents/GitHub/3d-Scan/fotos"
     
-    for fname in glob.glob(path+"calib*"):
+    for fname in glob.glob(path+"/calib*"):
     
         img = cv2.imread(fname)
         gray = cv2.cvtColor(img,cv2.COLOR_BGR2GRAY)
         # cv2.imshow('img', cv2.resize(gray,(600,400)))
-    # Encontrar os cantos do xadrez 
+        # Encontrar os cantos do xadrez 
         ret, corners = cv2.findChessboardCorners(gray, (lin,col),None)
     
-    # Se achou, adicionar os pontos 2d e 3d (já refinados)
+        # Se achou, adicionar os pontos 2d e 3d (já refinados)
         if ret == True:
             objpoints.append(objp)
     
@@ -63,8 +64,8 @@ def calib (criteria): #Encontrando a distorção radial da camera para calibrar 
 
 def superf(mtx, dist):
 
-    file = "C:/Users/gguic/Desktop/TCC/fotos/new_dog*l.jpg"
-    maxx = 4
+    file = "C:/Users/gguic/OneDrive/Documents/GitHub/3d-Scan/fotos/new_dog*l.jpg"
+    maxx = 129
     n=0
     ii=0
     cont= 0
@@ -72,13 +73,13 @@ def superf(mtx, dist):
     hull = []
     for k in glob.glob(file):
         n+= 1
-    #    if(n>maxx):
-    #           break
+        if(n>maxx):
+            break
     ang=360/n
     print(ang)
     
     for img1 in sorted(glob.glob(file), key=len):
-        #img1 = "C:/Users/gguic/Desktop/TCC/fotos/cilindro1l.jpg"
+        #img1 = "C:/Users/gguic/Desktop/TCC/fotos/cilindro1l.jpg"  new_dog
         print(img1)
         img1 = cv2.imread(img1)
         h = img1.shape[0]
@@ -88,8 +89,8 @@ def superf(mtx, dist):
         dst = cv2.remap(img1,mapx,mapy,cv2.INTER_LINEAR)
 
         # recortando a imagem sem a distorção
-        x,y,w,h = roi
-        dst = dst[y:y+h, x:x+w]
+        xr,yr,w,h = roi
+        dst = dst[yr:yr+h, xr:xr+w]
         # a=cv2.imwrite('calibresult.png',dst)
         # print(a)
 
@@ -127,9 +128,9 @@ def superf(mtx, dist):
                 if(yi>=-50):
                     if(yi<=200):
                         if(zi>=0):
-                            x.append(xi)
-                            y.append(yi)
-                            z.append(zi)
+                            x= np.append(x,xi)
+                            y= np.append(y,yi)
+                            z= np.append(z,zi)
 
             x=np.asarray(x)
             y=np.asarray(y)
@@ -138,21 +139,21 @@ def superf(mtx, dist):
             point0 = np.array([x,y,z]).T
             point1 = np.dot(point0, R).T
             point1 = point1   
-        # for j in range(len(x)):
-        #     # # Computing rotation matrix
-        #     # rotation_matrix = np.zeros(shape=(3,3))
-        #     # cv2.Rodrigues(rvecs, rotation_matrix)
-        #     # #Apply rotation matrix to point
-        #     # original_point = np.matrix([[1],[0],[0]])
-        #     # rotated_point = rotation_matrix*original_point
-        #     x[j]=R[0][0]*x[j]+R[0][1]*y[j]
-        #     y[j]=R[1][0]*x[j]+R[1][1]*y[j]            
+        for j in range(len(x)):
+        # Computing rotation matrix
+        # rotation_matrix = np.zeros(shape=(3,3))
+        # cv2.Rodrigues(rvecs, rotation_matrix)
+        # #Apply rotation matrix to point
+        # original_point = np.matrix([[1],[0],[0]])
+        # rotated_point = rotation_matrix*original_point
+            x[j]=R[0][0]*x[j]+R[0][1]*y[j]
+            y[j]=R[1][0]*x[j]+R[1][1]*y[j]            
 
         pointcloud.append(point1)
         cont+=1
 
-    # if (cont>maxx):
-    #     break
+        if (cont>maxx):
+            break
     # '''termina de ler as imagens, saindo do loop'''
     # criando a figura com os pontos encontrados
     fig = plt.figure(figsize = (10, 7))
@@ -167,28 +168,49 @@ def superf(mtx, dist):
 
 
     pts = np.asarray(pts)
+    x = pts[:, 0]
+    y = pts[:, 1]
+    z = pts[:, 2]
+
+    # Triangulação de Delaunay
+    tri = Delaunay(np.array([x, y]).T)
+
+    # Plotando a superfície usando triangulação de Delaunay
+    ax.plot_trisurf(x, y, z, triangles=tri.simplices, color="green", alpha=0.35, edgecolor='none')
+
+    plt.show()
     
+    # Criando a malha triangular
+    vertices = np.array([x, y, z]).T
+    faces = tri.simplices
+
+    # Criando o objeto trimesh
+    mesh = trimesh.Trimesh(vertices=vertices, faces=faces)
+
+    # Salvando a malha em um arquivo STL
+    mesh.export('superficie.stl')
     
-    # Plotando os pontos
-    for k in range(cont):
-        ax.scatter3D(pointcloud[k][0],pointcloud[k][1],pointcloud[k][2], color = "green", marker='.')
+    # # Plotando os pontos
+    # for k in range(cont):
+    #     ax.scatter3D(pointcloud[k][0],pointcloud[k][1],pointcloud[k][2], color = "green", marker='.')
     
-    # hull = ConvexHull(pts)
-    # tess = Delaunay(hull.points)
-    # # # print(hull.simplices)
+
+    # # hull = ConvexHull(pts)
+    # # tess = Delaunay(hull.points)
+    # # # # print(hull.simplices)
     
-    # for s in hull.simplices:
-    #     s = np.append(s, s[0])  # Here we cycle back to the first coordinate
-    #     ax.plot(pts[s, 0], pts[s, 1], pts[s, 2], "r-")
+    # # for s in hull.simplices:
+    # #     s = np.append(s, s[0])  # Here we cycle back to the first coordinate
+    # #     ax.plot(pts[s, 0], pts[s, 1], pts[s, 2], "r-")
      
     
-    plt.title("simple 3D scatter plot")
-    ax.view_init(elev=10., azim=30)
+    # plt.title("simple 3D scatter plot")
+    # ax.view_init(elev=10., azim=30)
     
-    # show plot
-    # plt.xlim(-100,100)
-    # plt.ylim(-100,100)
-    plt.show()
+    # # show plot
+    # # plt.xlim(-100,100)
+    # # plt.ylim(-100,100)
+    # plt.show()
     
 ret, mtx, dist, rvecs, tvecs = calib (criteria)
 superf(mtx, dist)
