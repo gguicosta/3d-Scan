@@ -1,0 +1,9 @@
+Flask
+Flask-SQLAlchemy
+psycopg2-binary
+requests
+numpy
+opencv-python-headless
+open3d
+trimesh
+scipy

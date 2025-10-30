@@ -1,0 +1,33 @@
+version: "3.8"
+
+services:
+  web:
+    build: ./web_app
+    container_name: scanner_web_app
+    restart: unless-stopped
+    network_mode: "host" # Essencial para o app (container) acessar os ESPs na rede local
+    volumes:
+      - ./scans:/app/scans # Mapeia a pasta 'scans' local para dentro do container
+    environment:
+      # Define os dados de conexão para o banco de dados
+      # O app.py usará estas variáveis
+      - DATABASE_URL=postgresql://scanner_user:supersecretpassword@localhost:5432/scanner_db
+    depends_on:
+      - db
+
+  db:
+    image: postgres:14-alpine
+    container_name: scanner_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: scanner_user
+      POSTGRES_PASSWORD: supersecretpassword
+      POSTGRES_DB: scanner_db
+    ports:
+      - "5432:5432" # Expõe a porta do DB para o host (e para o web app)
+    volumes:
+      - ./db_data:/var/lib/postgresql/data # Persiste os dados do banco
+
+volumes:
+  db_data:
+  scans: # Garante que o volume 'scans' exista
